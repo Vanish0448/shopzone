@@ -18,17 +18,87 @@ const paymentCheckoutForm =
 const paymentCheckoutSection =
     document.getElementById("checkout-section");
 
-const paymentConfirmationSection =
+let paymentConfirmationSection =
     document.getElementById("confirmation-section");
 
-const paymentOrderNumber =
+let paymentOrderNumber =
     document.getElementById("confirmation-order-number");
 
-const paymentConfirmationMessage =
+let paymentConfirmationMessage =
     document.getElementById("confirmation-message");
 
 const paymentSubmitButton =
-    paymentCheckoutForm.querySelector('button[type="submit"]');
+    paymentCheckoutForm
+        ? paymentCheckoutForm.querySelector('button[type="submit"]')
+        : null;
+
+
+// =====================================
+// CREATE CONFIRMATION AREA IF MISSING
+// =====================================
+
+function ensurePaymentConfirmationUI() {
+
+    if (!paymentConfirmationSection) {
+
+        paymentConfirmationSection =
+            document.createElement("section");
+
+        paymentConfirmationSection.id =
+            "confirmation-section";
+
+        paymentConfirmationSection.className =
+            "payment-confirmation";
+
+        paymentConfirmationSection.hidden = true;
+
+        paymentConfirmationSection.style.cssText = `
+            max-width: 700px;
+            margin: 50px auto;
+            padding: 35px 25px;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            text-align: center;
+        `;
+
+        document.body.appendChild(
+            paymentConfirmationSection
+        );
+
+    }
+
+    if (!paymentOrderNumber) {
+
+        paymentOrderNumber =
+            document.createElement("h2");
+
+        paymentOrderNumber.id =
+            "confirmation-order-number";
+
+        paymentConfirmationSection.appendChild(
+            paymentOrderNumber
+        );
+
+    }
+
+    if (!paymentConfirmationMessage) {
+
+        paymentConfirmationMessage =
+            document.createElement("p");
+
+        paymentConfirmationMessage.id =
+            "confirmation-message";
+
+        paymentConfirmationSection.appendChild(
+            paymentConfirmationMessage
+        );
+
+    }
+
+    return paymentConfirmationSection;
+
+}
 
 
 // =====================================
@@ -37,20 +107,38 @@ const paymentSubmitButton =
 
 function showPaymentMessage(message, type = "error") {
 
-    let messageElement = document.getElementById("payment-message");
+    let messageElement =
+        document.getElementById("payment-message");
 
     if (!messageElement) {
 
-        messageElement = document.createElement("p");
+        messageElement =
+            document.createElement("p");
 
         messageElement.id = "payment-message";
 
         messageElement.setAttribute("role", "alert");
 
-        paymentCheckoutForm.insertBefore(
-            messageElement,
-            paymentSubmitButton
-        );
+        if (paymentCheckoutForm && paymentSubmitButton) {
+
+            paymentCheckoutForm.insertBefore(
+                messageElement,
+                paymentSubmitButton
+            );
+
+        } else if (paymentCheckoutForm) {
+
+            paymentCheckoutForm.appendChild(
+                messageElement
+            );
+
+        } else {
+
+            document.body.appendChild(
+                messageElement
+            );
+
+        }
 
     }
 
@@ -100,6 +188,8 @@ function getPaymentCart() {
 
     } catch (error) {
 
+        console.error("Unable to read ShopZone cart:", error);
+
         return [];
 
     }
@@ -113,19 +203,27 @@ function getPaymentCart() {
 
 function getPaymentCustomerDetails() {
 
+    const name =
+        document.getElementById("customer-name");
+
+    const email =
+        document.getElementById("customer-email");
+
+    const phone =
+        document.getElementById("customer-phone");
+
+    const address =
+        document.getElementById("delivery-address");
+
     return {
 
-        customerName:
-            document.getElementById("customer-name").value.trim(),
+        customerName: name ? name.value.trim() : "",
 
-        customerEmail:
-            document.getElementById("customer-email").value.trim(),
+        customerEmail: email ? email.value.trim() : "",
 
-        customerPhone:
-            document.getElementById("customer-phone").value.trim(),
+        customerPhone: phone ? phone.value.trim() : "",
 
-        deliveryAddress:
-            document.getElementById("delivery-address").value.trim()
+        deliveryAddress: address ? address.value.trim() : ""
 
     };
 
@@ -138,12 +236,15 @@ function getPaymentCustomerDetails() {
 
 function getPaymentCouponCode() {
 
-    const couponMessage = document.getElementById("coupon-message");
+    const couponMessage =
+        document.getElementById("coupon-message");
 
-    const couponInput = document.getElementById("coupon-code");
+    const couponInput =
+        document.getElementById("coupon-code");
 
     if (
         couponMessage &&
+        couponInput &&
         couponMessage.classList.contains("coupon-success")
     ) {
 
@@ -161,6 +262,16 @@ function getPaymentCouponCode() {
 // =====================================
 
 async function initializeShopZonePayment() {
+
+    if (!paymentCheckoutForm) {
+
+        console.error(
+            "ShopZone checkout form was not found."
+        );
+
+        return;
+
+    }
 
     const cart = getPaymentCart();
 
@@ -218,9 +329,8 @@ async function initializeShopZonePayment() {
 
     // GET LOGGED-IN CUSTOMER TOKEN
 
-    const customerToken = localStorage.getItem(
-        CUSTOMER_TOKEN_KEY
-    );
+    const customerToken =
+        localStorage.getItem(CUSTOMER_TOKEN_KEY);
 
 
     // PREPARE REQUEST HEADERS
@@ -237,9 +347,14 @@ async function initializeShopZonePayment() {
     }
 
 
-    paymentSubmitButton.disabled = true;
+    if (paymentSubmitButton) {
 
-    paymentSubmitButton.textContent = "Connecting to Paystack...";
+        paymentSubmitButton.disabled = true;
+
+        paymentSubmitButton.textContent =
+            "Connecting to Paystack...";
+
+    }
 
     showPaymentMessage(
         "Preparing your secure payment. Please wait...",
@@ -290,7 +405,8 @@ async function initializeShopZonePayment() {
             })
         );
 
-        window.location.href = data.authorizationUrl;
+        window.location.href =
+            data.authorizationUrl;
 
     } catch (error) {
 
@@ -304,9 +420,13 @@ async function initializeShopZonePayment() {
             "Payment could not be initialized. Please try again."
         );
 
-        paymentSubmitButton.disabled = false;
+        if (paymentSubmitButton) {
 
-        paymentSubmitButton.textContent = "Pay Now";
+            paymentSubmitButton.disabled = false;
+
+            paymentSubmitButton.textContent = "Pay Now";
+
+        }
 
     }
 
@@ -317,21 +437,25 @@ async function initializeShopZonePayment() {
 // CAPTURE CHECKOUT SUBMISSION
 // =====================================
 
-paymentCheckoutForm.addEventListener(
-    "submit",
+if (paymentCheckoutForm) {
 
-    function(event) {
+    paymentCheckoutForm.addEventListener(
+        "submit",
 
-        event.preventDefault();
+        function(event) {
 
-        event.stopImmediatePropagation();
+            event.preventDefault();
 
-        initializeShopZonePayment();
+            event.stopImmediatePropagation();
 
-    },
+            initializeShopZonePayment();
 
-    true
-);
+        },
+
+        true
+    );
+
+}
 
 
 // =====================================
@@ -359,11 +483,16 @@ function cleanPaymentCallbackURL() {
 
 async function verifyShopZonePayment(reference) {
 
-    paymentCheckoutSection.hidden = true;
+    ensurePaymentConfirmationUI();
+
+    if (paymentCheckoutSection) {
+        paymentCheckoutSection.hidden = true;
+    }
 
     paymentConfirmationSection.hidden = false;
 
-    paymentOrderNumber.textContent = "Verifying payment...";
+    paymentOrderNumber.textContent =
+        "Verifying payment...";
 
     paymentConfirmationMessage.textContent =
         "Please wait while ShopZone securely verifies your payment with Paystack. Do not close this page.";
@@ -393,7 +522,11 @@ async function verifyShopZonePayment(reference) {
 
         const data = await response.json();
 
-        if (!response.ok || !data.success || !data.order) {
+        if (
+            !response.ok ||
+            !data.success ||
+            !data.order
+        ) {
 
             throw new Error(
                 data.message ||
@@ -426,7 +559,8 @@ async function verifyShopZonePayment(reference) {
         }
 
         const alreadySaved = orderHistory.some(
-            item => item.orderNumber === order.orderNumber
+            item =>
+                item.orderNumber === order.orderNumber
         );
 
         if (!alreadySaved) {
@@ -474,7 +608,8 @@ async function verifyShopZonePayment(reference) {
 
         // DISPLAY SUCCESSFUL ORDER
 
-        paymentOrderNumber.textContent = order.orderNumber;
+        paymentOrderNumber.textContent =
+            `Order Number: ${order.orderNumber}`;
 
         let message =
             `Thank you, ${order.customerName}! Your payment of ${paymentFormatNaira(order.total)} was successfully verified.`;
@@ -489,7 +624,8 @@ async function verifyShopZonePayment(reference) {
         message +=
             " Your order has been created successfully. ShopZone will process your order shortly.";
 
-        paymentConfirmationMessage.textContent = message;
+        paymentConfirmationMessage.textContent =
+            message;
 
 
         // UPDATE CART DISPLAY
@@ -534,7 +670,11 @@ async function verifyShopZonePayment(reference) {
 
         // RESET CHECKOUT FORM
 
-        paymentCheckoutForm.reset();
+        if (paymentCheckoutForm) {
+
+            paymentCheckoutForm.reset();
+
+        }
 
 
         // RESET COUPON
@@ -583,7 +723,9 @@ async function verifyShopZonePayment(reference) {
                 historyCard.textContent =
                     `Order ${savedOrder.orderNumber} | ${orderDate.toLocaleString("en-NG")} | Total: ${paymentFormatNaira(savedOrder.total)}`;
 
-                historyList.appendChild(historyCard);
+                historyList.appendChild(
+                    historyCard
+                );
 
             });
 
@@ -607,7 +749,9 @@ async function verifyShopZonePayment(reference) {
             error.message +
             " Your cart has not been cleared. Please do not pay again immediately. Contact ShopZone support if you have already been charged.";
 
-        paymentCheckoutSection.hidden = false;
+        if (paymentCheckoutSection) {
+            paymentCheckoutSection.hidden = false;
+        }
 
         paymentConfirmationSection.scrollIntoView({
             behavior: "smooth"
@@ -628,7 +772,8 @@ async function handleShopZonePaymentCallback() {
         window.location.search
     );
 
-    const paymentStatus = urlParams.get("payment");
+    const paymentStatus =
+        urlParams.get("payment");
 
     if (paymentStatus !== "callback") {
         return;
@@ -638,16 +783,15 @@ async function handleShopZonePaymentCallback() {
         urlParams.get("reference") ||
         urlParams.get("trxref");
 
-    // REMOVE CALLBACK PARAMETERS IMMEDIATELY.
-    // REFRESHING THE PAGE WILL NOT REPEAT VERIFICATION.
-
-    cleanPaymentCallbackURL();
-
     if (!reference) {
 
-        paymentConfirmationSection.hidden = false;
+        ensurePaymentConfirmationUI();
 
-        paymentCheckoutSection.hidden = true;
+        if (paymentCheckoutSection) {
+            paymentCheckoutSection.hidden = true;
+        }
+
+        paymentConfirmationSection.hidden = false;
 
         paymentOrderNumber.textContent =
             "Payment reference missing";
@@ -655,9 +799,26 @@ async function handleShopZonePaymentCallback() {
         paymentConfirmationMessage.textContent =
             "We could not find your payment reference. Please contact ShopZone support before attempting another payment.";
 
+        cleanPaymentCallbackURL();
+
         return;
 
     }
+
+    // SAVE REFERENCE BEFORE CLEANING URL
+
+    localStorage.setItem(
+        "shopzone-pending-payment",
+        JSON.stringify({
+
+            reference,
+
+            startedAt: new Date().toISOString()
+
+        })
+    );
+
+    cleanPaymentCallbackURL();
 
     await verifyShopZonePayment(reference);
 

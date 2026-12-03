@@ -594,15 +594,36 @@ router.post("/initialize", async (req, res) => {
 
         });
 
-        // INITIALIZE TRANSACTION WITH PAYSTACK
+        // =====================================
+        // SELECT THE CORRECT PAYMENT CALLBACK
+        // =====================================
 
-        const frontendUrl = (
+        const configuredFrontendOrigins = (
             process.env.FRONTEND_URL || ""
-        ).split(",")[0].trim().replace(/\/+$/, "");
+        )
+            .split(",")
+            .map(origin => origin.trim().replace(/\/+$/, ""))
+            .filter(Boolean);
 
-        const callbackUrl = frontendUrl
-            ? `${frontendUrl}/?payment=callback`
+        const allowedFrontendOrigins = [
+            ...configuredFrontendOrigins,
+            "http://127.0.0.1:5500",
+            "http://localhost:5500"
+        ];
+
+        const requestOrigin = req.get("origin");
+
+        const callbackOrigin =
+            requestOrigin &&
+            allowedFrontendOrigins.includes(requestOrigin)
+                ? requestOrigin
+                : configuredFrontendOrigins[0];
+
+        const callbackUrl = callbackOrigin
+            ? `${callbackOrigin}/?payment=callback`
             : undefined;
+
+        // INITIALIZE TRANSACTION WITH PAYSTACK
 
         const paystackData = await paystackRequest(
             "https://api.paystack.co/transaction/initialize",
